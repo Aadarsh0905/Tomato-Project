@@ -123,8 +123,10 @@ services:
     name: tomato-live-redis
     plan: starter
     maxmemoryPolicy: noeviction
+    ipAllowList: []
 
 databases:
   - name: tomato-live-db
     plan: starter
     postgresMajorVersion: "16"
+    ipAllowList: []
