@@ -1,46 +1,73 @@
 # Deployment Guide – Tomato Live
 
-Tomato Live requires **three application processes** plus **PostgreSQL** and **Redis**:
-1. **API server**: `uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'`
-2. **Celery worker**: `celery -A app.workers.celery_app:celery_app worker --loglevel=info --concurrency=4 -Q dispatch,maintenance,default`
-3. **Celery beat**: `celery -A app.workers.celery_app:celery_app beat --loglevel=info --schedule=/tmp/celerybeat-schedule`
+Tomato Live supports both a **$0 Free Student Deployment** (no credit card required) and a **multi-service production deployment** (Docker Compose / Render paid / Railway).
 
-## Deploy on Render (Blueprint)
+---
 
-A ready-to-use Blueprint is provided in [`render.yaml`](../render.yaml).
+## Option 1: $0 Free Deployment (No Credit Card Required)
 
-1. Push this repository to GitHub.
-2. In Render Dashboard: **New → Blueprint** → select your repository.
-3. Fill in secret environment variables prompted by Render:
-   - `PAYMENT_WEBHOOK_SECRET=whsec_aiopen_r2_test`
-   - `LLM_PROVIDER=openai` (or `groq` / `gemini` / `openrouter`)
-   - `LLM_API_KEY=<your-api-key>`
-   - `LLM_MODEL=<model-name>`
-4. Render provisions PostgreSQL 16, Redis 7 (`maxmemoryPolicy: noeviction`), `tomato-live-api` (with `preDeployCommand: alembic upgrade head`), `tomato-live-worker`, and `tomato-live-beat`.
-5. Wait for all services to become healthy, then verify:
+Uses three completely free services:
+1. **PostgreSQL 16** — [Neon](https://neon.tech) (free tier, no card)
+2. **Redis** — [Redis Cloud](https://redis.io/try-free/) (free 30 MB, recommended for Celery — **no monthly command cap**!) or [Upstash](https://upstash.com) (free `rediss://` TLS supported automatically!)
+3. **API + Celery Worker + Celery Beat** — **Render Free Web Service** (`plan: free`, single container running all 3 processes independently via [`scripts/start_all.sh`](../scripts/start_all.sh))
+
+### Step 1: Create Free PostgreSQL on Neon
+1. Sign up at https://neon.tech → create a free project.
+2. Copy the **Connection string** (`postgresql://...`). *(Our app automatically converts `postgres://` and `postgresql://` to `postgresql+psycopg2://`.)*
+
+### Step 2: Create Free Redis on Redis Cloud (Recommended)
+1. Sign up at https://redis.io/try-free/ → create a free 30 MB database.
+2. Copy the Redis URL: `redis://default:<password>@<host>:<port>`
+   *(If you use Upstash `rediss://...`, TLS `ssl_cert_reqs=CERT_REQUIRED` is configured automatically in `app/workers/celery_app.py`.)*
+
+### Step 3: Deploy Free Web Service on Render
+1. Go to https://dashboard.render.com → **New +** → **Web Service** (create manually if Blueprint asks for card verification).
+2. Connect your GitHub repo (`Aadarsh0905/Tomato-Project`).
+3. Settings:
+   - **Runtime:** `Docker`
+   - **Branch:** `main`
+   - **Instance Type:** **Free** ($0/month, no card required)
+   - **Docker Command:** `sh /app/scripts/start_all.sh`
+   - **Health Check Path:** `/health`
+4. Add **Environment Variables**:
+   - `DATABASE_URL` = `<your Neon postgresql:// URL>`
+   - `REDIS_URL` = `<your Redis Cloud / Upstash URL>`
+   - `CELERY_BROKER_URL` = `` *(leave blank so it reuses `REDIS_URL`)*
+   - `CELERY_RESULT_BACKEND` = `` *(leave blank so it reuses `REDIS_URL`)*
+   - `JWT_SECRET` = `<any strong 32+ char random string>`
+   - `ENABLE_EVAL_ENDPOINTS` = `true` *(set to `false` after evaluation!)*
+   - `PAYMENT_WEBHOOK_SECRET` = `whsec_aiopen_r2_test`
+   - `APP_ENV` = `production`
+   - `CELERY_WORKER_CONCURRENCY` = `2`
+   - `DB_POOL_SIZE` = `5`
+   - `DB_MAX_OVERFLOW` = `10`
+   - `BEAT_OUTBOX_INTERVAL_SECONDS` = `10`
+   - `BEAT_EXPIRE_INTERVAL_SECONDS` = `5`
+   - `BEAT_RECONCILE_INTERVAL_SECONDS` = `15`
+   - `BEAT_CLEANUP_INTERVAL_SECONDS` = `30`
+   - `BEAT_HEARTBEAT_INTERVAL_SECONDS` = `30`
+   - `BEAT_COUNTERS_INTERVAL_SECONDS` = `120`
+   - Optional AI key (for live LLM tool calling instead of deterministic fallback):
+     - `LLM_PROVIDER` = `gemini` *(or `groq` / `openai` / `openrouter`)*
+     - `LLM_API_KEY` = `<your free Groq or Google AI Studio Gemini API key>`
+     - `LLM_MODEL` = `gemini-2.0-flash` *(or `llama-3.3-70b-versatile`)*
+5. Click **Create Web Service**.
+6. Wait until build finishes and visit `https://<your-service>.onrender.com/ready` — confirm `"database":"ok"`, `"redis":"ok"`, `"worker_heartbeat":"ok"`.
+7. Run the live smoke test from your terminal:
    ```bash
-   python scripts/smoke_test.py --base-url https://<your-service>.onrender.com
+   python3 scripts/smoke_test.py --base-url https://<your-service>.onrender.com
    ```
 
-## Deploy on Railway
+> **Tip for Free AI Key:** Both **Google AI Studio (Gemini)** and **Groq** offer free API keys with no credit card required, and both work out of the box with `LLM_PROVIDER=gemini` or `LLM_PROVIDER=groq`.
 
-[`railway.json`](../railway.json) configures Dockerfile builds and health checks.
+> **Note:** Render Free sleeps after 15 minutes of inactivity (first request wakes it up in ~30–50 seconds). Hit `/health` right before your live walkthrough or automated test run to keep it warm!
 
-1. Create a new Railway project with managed **PostgreSQL** and **Redis**.
-2. Add **three services** from the same GitHub repo:
-   - `api`: Pre-deploy `alembic upgrade head`, start `uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'`
-   - `worker`: Start `celery -A app.workers.celery_app:celery_app worker --loglevel=info --concurrency=4 -Q dispatch,maintenance,default`
-   - `beat`: Start `celery -A app.workers.celery_app:celery_app beat --loglevel=info --schedule=/tmp/celerybeat-schedule`
-3. Share environment variables across all three services:
-   - `DATABASE_URL=${{Postgres.DATABASE_URL}}`
-   - `REDIS_URL=${{Redis.REDIS_URL}}`
-   - `CELERY_BROKER_URL=${{Redis.REDIS_URL}}`
-   - `CELERY_RESULT_BACKEND=${{Redis.REDIS_URL}}`
-   - `JWT_SECRET=<strong-random-32+-byte-secret>`
-   - `ENABLE_EVAL_ENDPOINTS=true` (set to `false` after evaluation!)
-   - `PAYMENT_WEBHOOK_SECRET=whsec_aiopen_r2_test`
-   - `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL`
-4. Generate a public domain for `api` and verify `/docs`, `/health`, `/ready`, and `scripts/smoke_test.py`.
+---
+
+## Option 2: Multi-Service Production Deployment (Docker Compose / Paid Render / Railway)
+
+- **Local / VPS:** `docker compose up --build -d` (runs 5 separate containers: `api`, `worker`, `beat`, `postgres`, `redis`).
+- **Railway:** See [`railway.json`](../railway.json) — deploy `api`, `worker`, and `beat` as 3 separate services sharing managed Postgres & Redis.
 
 ## SSE Reverse Proxy Notes
 

@@ -60,9 +60,12 @@ def cleanup_stale_riders_task() -> dict:
 @celery_app.task(name="app.workers.maintenance_tasks.worker_heartbeat_task")
 def worker_heartbeat_task() -> dict:
     """Publish worker/scheduler liveness heartbeat in Redis for /ready and /api/admin/metrics."""
+    from app.config import settings
+
+    ttl = max(30, int(settings.beat_heartbeat_interval_seconds * 3))
     r = get_redis_client()
-    r.set(worker_heartbeat_key("worker"), "alive", ex=30)
-    r.set(worker_heartbeat_key("beat"), "alive", ex=30)
+    r.set(worker_heartbeat_key("worker"), "alive", ex=ttl)
+    r.set(worker_heartbeat_key("beat"), "alive", ex=ttl)
     return {"status": "alive"}
 
 
