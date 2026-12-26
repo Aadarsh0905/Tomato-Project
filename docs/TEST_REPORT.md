@@ -46,16 +46,16 @@ All runs executed `scripts/simulator.py` via real public HTTP endpoints against 
 
 | Req | Feature | Implementation Files | Tests | Status |
 |---|---|---|---|---|
-| M1 | JWT auth, RBAC, ownership, error envelope, admin reg blocked | `app/utils/security.py`, `app/dependencies.py`, `app/api/auth.py`, `app/exceptions.py` | `test_auth_and_eval.py` | **Locally Verified** (not yet deployed) |
-| M2 | Order state machine, payment gate, cancellation policy, server totals, DB idempotency | `app/services/order_service.py`, `app/api/orders.py`, `app/models/orders.py`, `app/models/events.py` | `test_orders_payments_support.py`, `test_concurrency.py` | **Locally Verified** (not yet deployed) |
-| M3 | High-freq Redis GEO + Lua atomic update + 60s offline + stale cleanup | `app/services/location_service.py`, `app/api/riders.py`, `app/workers/maintenance_tasks.py` | `test_dispatch_and_tracking.py`, `simulator.py` | **Locally Verified** (not yet deployed) |
-| M4 | Transactional outbox, async Celery dispatch, 30s offer expiry, strict lock order, partial unique indexes, recovery | `app/services/dispatch_service.py`, `app/models/dispatch.py`, `app/workers/*` | `test_dispatch_and_tracking.py`, `test_concurrency.py`, `smoke_test.py`, `simulator.py` | **Locally Verified** (not yet deployed) |
-| M5 | SSE tracking via Redis Pub/Sub, snapshot, heartbeats, disconnect cleanup, Haversine ETA | `app/services/tracking_service.py`, `app/services/eta_service.py`, `app/api/tracking.py` | `test_core_unit.py`, `test_dispatch_and_tracking.py` | **Locally Verified** (not yet deployed) |
-| M6 | Raw-body HMAC-SHA256 webhook, replay/tolerance/conflict/amount checks | `app/services/payment_service.py`, `app/api/payments.py`, `scripts/mock_payment_webhook.py` | `test_core_unit.py`, `test_orders_payments_support.py`, `test_concurrency.py`, `smoke_test.py` | **Locally Verified** (not yet deployed) |
-| M7 | Grounded AI support with read-only authorized tools, LLM tool calling, deterministic delay classifier & fallback | `app/services/support_service.py`, `app/services/delay_classifier.py`, `app/api/support.py` | `test_core_unit.py`, `test_orders_payments_support.py`, `smoke_test.py` | **Fallback Locally Verified** (Live LLM tool calling pending API key & deployment) |
-| G1 | Exact evaluator hooks (`POST /api/eval/actors`, `GET /api/riders/{id}/offers`) | `app/api/eval.py`, `app/services/auth_service.py`, `app/api/riders.py` | `test_auth_and_eval.py`, `test_dispatch_and_tracking.py`, `smoke_test.py` | **Locally Verified** (not yet deployed) |
-| G2 | Async HTTPX load simulator (`100` riders, `300` orders, `120s`) | `scripts/simulator.py` | Executed (`300/300` delivered in `63.45s`, `99.98%` success, `0` dup/capacity violations) | **Locally Verified** |
-| Ops | Health, readiness, admin metrics, structured JSON logs, correlation IDs, Docker, CI, Render/Railway | `app/main.py`, `app/api/admin.py`, `Dockerfile`, `docker-compose.yml`, `.github/workflows/ci.yml`, `render.yaml`, `railway.json` | `smoke_test.py`, `test_orders_payments_support.py` | **Locally Verified** (cloud deployment pending) |
+| M1 | JWT auth, RBAC, ownership, error envelope, admin reg blocked | `app/utils/security.py`, `app/dependencies.py`, `app/api/auth.py`, `app/exceptions.py` | `test_auth_and_eval.py`, live `smoke_test.py` | **Live Verified** |
+| M2 | Order state machine, payment gate, cancellation policy, server totals, DB idempotency | `app/services/order_service.py`, `app/api/orders.py`, `app/models/orders.py`, `app/models/events.py` | `test_orders_payments_support.py`, `test_concurrency.py`, live `smoke_test.py` | **Live Verified** |
+| M3 | High-freq Redis GEO + Lua atomic update + 60s offline + stale cleanup | `app/services/location_service.py`, `app/api/riders.py`, `app/workers/maintenance_tasks.py` | `test_dispatch_and_tracking.py`, `simulator.py`, live `smoke_test.py` | **Live Verified** |
+| M4 | Transactional outbox, async Celery dispatch, 30s offer expiry, strict lock order, partial unique indexes, recovery | `app/services/dispatch_service.py`, `app/models/dispatch.py`, `app/workers/*` | `test_dispatch_and_tracking.py`, `test_concurrency.py`, live `smoke_test.py`, `simulator.py` | **Live Verified** |
+| M5 | SSE tracking via Redis Pub/Sub, snapshot, heartbeats, disconnect cleanup, Haversine ETA | `app/services/tracking_service.py`, `app/services/eta_service.py`, `app/api/tracking.py` | `test_core_unit.py`, `test_dispatch_and_tracking.py` | **Locally Verified** |
+| M6 | Raw-body HMAC-SHA256 webhook, replay/tolerance/conflict/amount checks | `app/services/payment_service.py`, `app/api/payments.py`, `scripts/mock_payment_webhook.py` | `test_core_unit.py`, `test_orders_payments_support.py`, `test_concurrency.py`, live `smoke_test.py` | **Live Verified** |
+| M7 | Grounded AI support with read-only authorized tools, LLM tool calling, deterministic delay classifier & fallback | `app/services/support_service.py`, `app/services/delay_classifier.py`, `app/api/support.py` | `test_core_unit.py`, `test_orders_payments_support.py`, live `smoke_test.py` | **Fallback Live Verified** (Live LLM pending API key) |
+| G1 | Exact evaluator hooks (`POST /api/eval/actors`, `GET /api/riders/{id}/offers`) | `app/api/eval.py`, `app/services/auth_service.py`, `app/api/riders.py` | `test_auth_and_eval.py`, `test_dispatch_and_tracking.py`, live `smoke_test.py` | **Live Verified** |
+| G2 | Async HTTPX load simulator (`100` riders, `300` orders, `120s`) | `scripts/simulator.py` | Executed locally (`300/300` delivered in `63.45s`, `99.98%` success, `0` dup/capacity violations) | **Locally Verified** |
+| Ops | Health, readiness, admin metrics, structured JSON logs, correlation IDs, Docker, CI, Render/Railway | `app/main.py`, `app/api/admin.py`, `Dockerfile`, `docker-compose.yml`, `.github/workflows/ci.yml`, `render.yaml`, `railway.json` | live `/ready` & `smoke_test.py`, `test_orders_payments_support.py` | **Live Verified** |
 | Bonus 1 | Redis-backed rate limiting with `Retry-After` (429) | `app/utils/rate_limit.py` | Implemented (disabled in pytest/default generous limits) | **Implemented** |
 | Bonus 2 | Surge-aware dispatch radius expansion | `app/services/dispatch_service.py` | Exercised during simulator runs | **Locally Verified** |
 | Bonus 3 | Opt-in route-aware order batching (`ENABLE_ROUTE_BATCHING`) | `app/services/eta_service.py`, `app/services/dispatch_service.py` | `test_core_unit.py` (`test_detour_calculation`) | **Unit Verified (opt-in)** |
@@ -68,9 +68,26 @@ All runs executed `scripts/simulator.py` via real public HTTP endpoints against 
 4. **RFC-Valid Test/Seed Emails**: Replaced `.local` with `@example.com` / `@tomato.test` after `email-validator` rejected `.local` domains on `EmailStr`.
 5. **Loop-Aware Async Redis Pooling & SSE Test**: Updated `get_async_redis_client()` to rebind pools safely across event loops (rebuild `api` image when convenient; note the last `docker compose build api` hit a transient Docker Hub credential lookup error), and updated `test_sse_tracking_initial_snapshot_and_auth` to test snapshot, live Pub/Sub delivery, auth `403`, and clean teardown without hanging Starlette's synchronous `TestClient.stream()`.
 
-## Remaining Steps for Live Deployment
+## Live Public Deployment Verification ($0 Free Tier)
 
-1. Rebuild `api` image to bake the latest `app/redis_client.py` loop-aware async pool (`docker compose build api && docker compose up -d api`).
-2. Push to GitHub and deploy using [`render.yaml`](../render.yaml) or [`railway.json`](../railway.json) (all 3 processes: API + Celery worker + Celery beat + managed PostgreSQL & Redis).
-3. Configure environment variables: `PAYMENT_WEBHOOK_SECRET=whsec_aiopen_r2_test`, `ENABLE_EVAL_ENDPOINTS=true` (disable after evaluation), `JWT_SECRET`, and real `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL`.
-4. Re-run `python scripts/smoke_test.py --base-url https://<your-public-url>` and verify live LLM tool calling (`"mode": "llm"`).
+- **Public URL:** `https://tomato-live-api-3gl0.onrender.com`
+- **Swagger UI:** `https://tomato-live-api-3gl0.onrender.com/docs`
+- **Stack:** Render Free Web Service (`scripts/start_all.sh` running API + Celery worker + Celery beat) + Neon PostgreSQL 16 + Redis Cloud Free
+- **Readiness (`GET /ready`):** `{"status":"ready","checks":{"database":"ok","redis":"ok","worker_heartbeat":"ok"}}`
+- **Live End-to-End Smoke Test (`scripts/smoke_test.py --base-url https://tomato-live-api-3gl0.onrender.com`):** **PASSED (9/9 steps)**:
+  - `[1/9]` `/health` & `/ready`: `{'database': 'ok', 'redis': 'ok', 'worker_heartbeat': 'ok'}`
+  - `[2/9]` `POST /api/eval/actors` succeeded
+  - `[3/9]` `POST /api/orders` created order `75c618ae-f57a-46e9-9e8d-c6ec3fd3f72f`, `total=499.0`
+  - `[4/9]` Idempotent replay verified
+  - `[5/9]` Restaurant acceptance blocked before payment (`409`)
+  - `[6/9]` Signed HMAC-SHA256 payment webhook succeeded
+  - `[7/9]` `ACCEPTED → READY` triggered async dispatch
+  - `[8/9]` Rider `bfa3516b-861f-4177-8f43-9501aebe8bc6` received & accepted offer `b3533883-d1e9-4bce-84fb-9a70dd3c21d1`
+  - `[9/9]` `PICKED_UP → DELIVERED` & grounded AI support (`mode: fallback`, ETA `7.5` minutes)
+  - `SUCCESS: Full end-to-end smoke test passed!`
+
+## Remaining Steps Before/After Evaluation
+
+1. *(Optional before evaluation)* Add a free Google AI Studio (`LLM_PROVIDER=gemini`) or Groq (`LLM_PROVIDER=groq`) API key on Render to enable `"mode": "llm"` tool calling instead of deterministic fallback.
+2. *(Before evaluation)* Warm the free Render instance with `GET /health` so it is awake when automated tests run.
+3. *(After evaluation)* Set `ENABLE_EVAL_ENDPOINTS=false` on Render and rotate the Neon DB password, Redis Cloud password, and `JWT_SECRET`.

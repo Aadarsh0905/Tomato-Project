@@ -143,6 +143,13 @@ python scripts/smoke_test.py --base-url http://localhost:8000
 python scripts/simulator.py --base-url http://localhost:8000 --riders 100 --orders 300 --duration 120 --output simulator_report.json
 ```
 
+## Live Deployment
+
+- **Public Base URL:** `https://tomato-live-api-3gl0.onrender.com`
+- **Swagger UI:** `https://tomato-live-api-3gl0.onrender.com/docs`
+- **Readiness:** `https://tomato-live-api-3gl0.onrender.com/ready` (`database: ok`, `redis: ok`, `worker_heartbeat: ok`)
+- **Live End-to-End Smoke Test:** **9/9 steps passed** against the public Render URL (`Neon PostgreSQL 16` + `Redis Cloud` + `Celery Worker & Beat`)
+
 ## Verified Local Results
 
 Executed locally via Docker Compose against real **PostgreSQL 16**, **Redis 7**, **Celery Worker**, and **Celery Beat**:
