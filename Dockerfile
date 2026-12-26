@@ -22,7 +22,7 @@ COPY app ./app
 COPY scripts ./scripts
 
 # Non-root user for security
-RUN adduser --disabled-password --gecos "" appuser && chown -R appuser:appuser /app
+RUN sed -i 's/\r$//' /app/scripts/start_all.sh && chmod +x /app/scripts/start_all.sh && adduser --disabled-password --gecos "" appuser && chown -R appuser:appuser /app
 USER appuser
 
 EXPOSE 8000

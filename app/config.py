@@ -80,6 +80,15 @@ class Settings(BaseSettings):
     llm_base_url: str = ""
     llm_timeout_seconds: float = 15.0
 
+    # Celery Beat intervals (fast defaults for Docker; tunable for free Redis tiers)
+    beat_outbox_interval_seconds: float = 1.0
+    beat_expire_interval_seconds: float = 1.0
+    beat_reconcile_interval_seconds: float = 3.0
+    beat_cleanup_interval_seconds: float = 10.0
+    beat_heartbeat_interval_seconds: float = 5.0
+    beat_counters_interval_seconds: float = 30.0
+    celery_worker_concurrency: int = 2
+
     # Rate Limiting (Bonus)
     enable_rate_limiting: bool = True
     rate_limit_default_per_minute: int = 600

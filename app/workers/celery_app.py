@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import ssl
+
 from celery import Celery
 from kombu import Queue
 
@@ -8,10 +10,19 @@ from app.logging_config import configure_logging
 
 configure_logging()
 
+_broker_url = settings.effective_celery_broker_url
+_backend_url = settings.effective_celery_result_backend
+
+_ssl_conf = {}
+if _broker_url.startswith("rediss://"):
+    _ssl_conf["broker_use_ssl"] = {"ssl_cert_reqs": ssl.CERT_REQUIRED}
+if _backend_url.startswith("rediss://"):
+    _ssl_conf["redis_backend_use_ssl"] = {"ssl_cert_reqs": ssl.CERT_REQUIRED}
+
 celery_app = Celery(
     "tomato_live",
-    broker=settings.effective_celery_broker_url,
-    backend=settings.effective_celery_result_backend,
+    broker=_broker_url,
+    backend=_backend_url,
     include=[
         "app.workers.dispatch_tasks",
         "app.workers.maintenance_tasks",
@@ -43,27 +54,28 @@ celery_app.conf.update(
     beat_schedule={
         "relay-outbox-events": {
             "task": "app.workers.dispatch_tasks.relay_outbox_events_task",
-            "schedule": 1.0,
+            "schedule": max(1.0, settings.beat_outbox_interval_seconds),
         },
         "expire-overdue-offers": {
             "task": "app.workers.maintenance_tasks.expire_offers_task",
-            "schedule": 1.0,
+            "schedule": max(1.0, settings.beat_expire_interval_seconds),
         },
         "reconcile-ready-orders": {
             "task": "app.workers.maintenance_tasks.reconcile_dispatch_task",
-            "schedule": 3.0,
+            "schedule": max(2.0, settings.beat_reconcile_interval_seconds),
         },
         "cleanup-stale-riders": {
             "task": "app.workers.maintenance_tasks.cleanup_stale_riders_task",
-            "schedule": 10.0,
+            "schedule": max(5.0, settings.beat_cleanup_interval_seconds),
         },
         "worker-heartbeat": {
             "task": "app.workers.maintenance_tasks.worker_heartbeat_task",
-            "schedule": 5.0,
+            "schedule": max(5.0, settings.beat_heartbeat_interval_seconds),
         },
         "reconcile-rider-counters": {
             "task": "app.workers.maintenance_tasks.reconcile_rider_counters_task",
-            "schedule": 30.0,
+            "schedule": max(15.0, settings.beat_counters_interval_seconds),
         },
     },
+    **_ssl_conf,
 )
