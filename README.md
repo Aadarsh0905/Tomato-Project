@@ -165,6 +165,26 @@ Executed locally via Docker Compose against real **PostgreSQL 16**, **Redis 7**,
 
 Full breakdown, baseline comparison, and requirement traceability matrix: [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md).
 
+## Local Test Logins & Bootstrap
+
+- **Automated / evaluator bootstrap:** `POST /api/eval/actors` (enabled when `ENABLE_EVAL_ENDPOINTS=true`) creates unique riders, restaurants, and customers with working JWT tokens and fresh online Redis locations.
+- **Seeded local demo logins (`python scripts/seed_data.py`):**
+
+| Role | Email | Password |
+|---|---|---|
+| `ADMIN` | `admin@tomato.test` | `AdminPass123!` |
+| `RESTAURANT` | `restaurant@tomato.test` | `RestPass123!` |
+| `RIDER` | `rider@tomato.test` | `RiderPass123!` |
+| `CUSTOMER` | `customer@tomato.test` | `CustPass123!` |
+
+*(For local development only. Production uses per-user bcrypt hashes and `JWT_SECRET` from environment variables; public registration strictly forbids `ADMIN`.)*
+
+## AI Usage Log
+
+- **Development assistance:** Used Google Antigravity (AI coding assistant) to accelerate scaffolding, FastAPI/SQLAlchemy/Celery implementation, Dockerfile/Render deployment setup, debugging live Docker/Render issues (Kombu/redis-py pin, auth caching for load throughput, `email-validator` `.local` fix, SSE test teardown), and documentation.
+- **Verification & ownership:** Every requirement was executed and verified locally via Docker Compose (`pytest -v`: 22/22 passed; `simulator.py`: 300/300 delivered in 63.45s, 99.98% success, 0 DB duplicate/capacity violations) and live on Render (`smoke_test.py`: 9/9 passed).
+- **Runtime AI inside app:** `POST /api/support/ask` uses read-only authorized tool calling with a configurable LLM provider (`LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL`) and falls back cleanly to deterministic tool-based answers when no API key is configured.
+
 ## Documentation
 
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — System design, ER diagram, lock ordering, outbox flow, bonus features

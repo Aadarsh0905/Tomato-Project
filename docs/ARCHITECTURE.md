@@ -174,3 +174,16 @@ Even if Redis locks fail, workers crash, or duplicate Celery tasks execute concu
 1. **Redis-backed Rate Limiting** (`app/utils/rate_limit.py`): Fixed-window counter per actor and endpoint category returning HTTP 429 with `Retry-After`. Defaults are generous so 5-second rider pings and evaluator load never hit limits; toggleable via `ENABLE_RATE_LIMITING`.
 2. **Surge-Aware Dispatch Radius** (`compute_effective_dispatch_radius_km`): When pending `READY` orders / online riders rises from `0.5` to `2.0`, search radius scales linearly from `DISPATCH_RADIUS_KM` (5 km) to `SURGE_MAX_RADIUS_KM` (15 km). Nearest-eligible-rider selection is preserved within the selected radius.
 3. **Opt-in Route-Aware Batching** (`ENABLE_ROUTE_BATCHING=true`): Evaluates pickup proximity (`BATCH_MAX_PICKUP_DISTANCE_KM`) and detour cost (`BATCH_MAX_DETOUR_KM`) using `compute_detour_km` before assigning a second concurrent order to a rider who already holds an active assignment. Disabled by default so generic multi-order capacity tests (`capacity=2`) are unaffected by random opposite dropoff coordinates.
+
+## Key Design Trade-offs
+
+| Decision | Chosen Approach | Alternative Considered | Trade-off |
+|---|---|---|---|
+| Architecture | Modular monolith (`api`, `worker`, `beat`) | Microservices / Kubernetes | Simpler deployment, shared transactions & models, easy to scale horizontally later |
+| Concurrency truth | PostgreSQL `FOR UPDATE` + partial unique indexes + CHECK constraints | Redis distributed locks only | Slightly higher DB lock contention on hot rows, but mathematically immune to lock expiry or split-brain |
+| Location storage | Redis `GEOADD` + `ZSET` + Lua script (no DB write per ping) | Writing GPS pings to Postgres/PostGIS | Sub-ms writes & reads; historical GPS breadcrumbs are not persisted in Postgres |
+| Async dispatch | Transactional outbox + Celery + `SKIP LOCKED` relay + Beat reconciliation | Inline dispatch or `time.sleep(30)` in worker | Extra table & scheduler process, but zero lost events on crashes and no blocked HTTP/worker threads |
+| Real-time tracking | SSE over Redis Pub/Sub with bounded queue & heartbeats | WebSockets or DB polling | One-way server→client fits delivery tracking cleanly and traverses HTTP proxies easily (`X-Accel-Buffering: no`) |
+| ETA calculation | Haversine distance × road multiplier / average speed | External traffic routing API (Google Maps/OSRM) | Zero external cost/latency; documented estimate rather than live traffic routing |
+| AI support grounding | Read-only authorized tools + deterministic delay classifier + fallback | Free-form LLM with raw DB access | Slightly more rigid answers in fallback mode, but zero hallucinations or cross-order data leaks |
+| Free-tier deployment | Render Free single container (`scripts/start_all.sh` spawning 3 OS processes) + Neon + Redis Cloud | Separate paid Render worker/beat/DB/Redis | $0 cost for student submission; free Render tier sleeps after 15m idle and shares 512 MB RAM across 3 processes |
